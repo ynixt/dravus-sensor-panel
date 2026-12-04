@@ -143,8 +143,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release-tag.outputs.tag }}
         run: |
+          release_options=(--generate-notes)
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            release_options=(--verify-tag)
+            changelog="$GITHUB_WORKSPACE/CHANGELOG.md"
+            notes_file="$RUNNER_TEMP/release-notes.md"
+            readme_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/README.md"
+            if [[ -f "$changelog" ]]; then
+              awk -v version="${RELEASE_TAG#v}" -v readme_url="$readme_url" '
+                { sub(/\r$/, "") }
+                /^##[[:space:]]/ {
+                  if (matched) exit
+                  heading = $2
+                  gsub(/^\[|\]$/, "", heading)
+                  sub(/^v/, "", heading)
+                  matched = (heading == version)
+                  next
+                }
+                matched {
+                  gsub(/\]\(README\.md#/, "](" readme_url "#")
+                  print
+                }
+              ' "$changelog"
+            fi > "$notes_file"
+
+            if grep -q '[^[:space:]]' "$notes_file"; then
+              release_options=(--verify-tag --notes-file "$notes_file")
+            else
+              echo "::warning file=CHANGELOG.md::No changelog notes found for $RELEASE_TAG. Using generated release notes."
+              release_options+=(--verify-tag)
+            fi
           else
             if published_preview=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --json isDraft,isPrerelease --jq '.isPrerelease and (.isDraft | not)' 2>/dev/null) \
@@ -152,7 +179,7 @@ jobs:
               echo "Preview $RELEASE_TAG is already published."
               exit 0
             fi
-            release_options=(--prerelease --latest=false --target "$GITHUB_SHA")
+            release_options+=(--prerelease --latest=false --target "$GITHUB_SHA")
           fi
 
           portable_zip="DravusSensorPanel_portable-${RELEASE_TAG}.zip"
@@ -160,4 +187,4 @@ jobs:
           (cd DravusSensorPanel_portable && zip -qr "../$portable_zip" .)
           (cd DravusSensorPanel_win-x64 && zip -qr "../$windows_zip" .)
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            "${release_options[@]}" --generate-notes "$portable_zip" "$windows_zip"
+            "${release_options[@]}" "$portable_zip" "$windows_zip"

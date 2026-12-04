@@ -2,7 +2,7 @@
 
 Notable changes to Dravus Sensor Panel are documented here in reverse chronological order.
 
-## 0.1.0 (Upcoming)
+## 0.1.0
 
 ### Breaking Changes
 
