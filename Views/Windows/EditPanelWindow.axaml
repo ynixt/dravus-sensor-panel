@@ -3,12 +3,14 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:DravusSensorPanel.Views.Windows"
+        xmlns:tdg="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.TreeDataGrid"
         x:DataType="vm:EditPanelWindow"
         mc:Ignorable="d" d:DesignHeight="450"
         Width="1024"
         x:Class="DravusSensorPanel.Views.Windows.EditPanelWindow"
         Icon="/Assets/app-logo.ico"
         KeyUp="InputElement_OnKeyUp"
+        Loaded="EditPanelWindow_OnLoaded"
         Title="Edit Panel">
 
     <DockPanel Margin="10">
@@ -20,6 +22,8 @@
                     IsEnabled="{Binding SelectedItem, Converter={x:Static  ObjectConverters.IsNotNull}}" />
             <Button Content="DELETE" Click="DeleteItemClick"
                     IsEnabled="{Binding SelectedItem, Converter={x:Static  ObjectConverters.IsNotNull}}" />
+            <Button Content="GROUP" Click="GroupItemsClick" IsEnabled="{Binding CanGroupSelection}" />
+            <Button Content="UNGROUP" Click="UngroupClick" IsEnabled="{Binding CanUngroupSelection}" />
             <Button Content="PANEL SETTINGS" Click="PanelSettingsClick" />
             <Button Content="IMPORT" Click="ImportClick" />
             <Button Content="EXPORT" Click="ExportClick" />
@@ -33,33 +37,24 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <DataGrid
+            <tdg:TreeDataGrid
+                Name="PanelItemsTree"
                 Grid.Column="0"
-                ItemsSource="{Binding PanelItems}"
-                SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                AutoGenerateColumns="False"
-                GridLinesVisibility="All"
-                IsReadOnly="True"
-                DoubleTapped="InputElement_OnDoubleTapped"
-                BorderThickness="1" BorderBrush="Gray">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
-                    <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="150" />
-                    <DataGridTextColumn Header="X" Binding="{Binding X}" Width="80" />
-                    <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="80" />
-                    <DataGridTextColumn Header="Z" Binding="{Binding ZIndex}" Width="100" />
-                </DataGrid.Columns>
-            </DataGrid>
+                Source="{Binding ItemsTreeSource}"
+                ShowColumnHeaders="True"
+                DoubleTapped="PanelItemsTree_OnDoubleTapped"
+                BorderThickness="1"
+                BorderBrush="Gray" />
 
             <StackPanel
                 Grid.Column="1"
                 Orientation="Vertical" Spacing="8">
                 <Button
-                    IsEnabled="{Binding SelectedItem, Converter={x:Static  ObjectConverters.IsNotNull}}"
+                    IsEnabled="{Binding CanReorderRootSelectedItem}"
                     Content="↑"
                     Click="UpItemClick" />
                 <Button
-                    IsEnabled="{Binding SelectedItem, Converter={x:Static  ObjectConverters.IsNotNull}}"
+                    IsEnabled="{Binding CanReorderRootSelectedItem}"
                     Content="↓"
                     Click="DownItemClick" />
             </StackPanel>

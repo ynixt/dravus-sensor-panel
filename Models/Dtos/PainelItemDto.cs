@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Avalonia.Media;
 using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models;
@@ -206,6 +207,21 @@ public class PanelItemImageDto : PanelItemDto {
         };
         CopyBaseToTarget(model);
         model.Reload();
+        return model;
+    }
+}
+
+public class PanelItemGroupDto : PanelItemDto {
+    public List<PanelItemDto> Children { get; set; } = new();
+
+    public override PanelItemGroup ToModel() {
+        var model = new PanelItemGroup();
+        CopyBaseToTarget(model);
+
+        foreach ( PanelItemDto child in Children ?? [] ) {
+            model.Children.Add(child.ToModel());
+        }
+
         return model;
     }
 }

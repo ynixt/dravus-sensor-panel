@@ -1,5 +1,11 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Models.TreeDataGrid;
+using Avalonia.Controls.Selection;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using DravusSensorPanel.Models;
@@ -10,7 +16,10 @@ namespace DravusSensorPanel.Views.Windows;
 public partial class EditPanelWindow : WindowViewModel {
     public ObservableCollection<PanelItem> PanelItems { get; }
 
+    public HierarchicalTreeDataGridSource<PanelItem> ItemsTreeSource { get; }
+
     private PanelItem? _selectedItem;
+    private IReadOnlyList<PanelItem> _treeSelectedItems = [];
     private readonly Func<PanelItem?, PanelItemFormWindow>? _panelItemFormWindowFactory;
     private readonly Func<PanelSettingsWindow>? _panelSettingsWindowFactory;
     private readonly Func<SplashScreenWindow>? _splashScreenWindowFactory;
@@ -29,7 +38,24 @@ public partial class EditPanelWindow : WindowViewModel {
             if ( SelectedItem != null ) {
                 MainWindow?.SelectItem(SelectedItem);
             }
+
+            NotifyTreeToolbarProperties();
         }
+    }
+
+    public bool CanGroupSelection =>
+        _sensorPanelService != null &&
+        _treeSelectedItems.Count >= 2 &&
+        _treeSelectedItems.All(i => i.Parent == _treeSelectedItems[0].Parent);
+
+    public bool CanUngroupSelection => SelectedItem is PanelItemGroup;
+
+    public bool CanReorderRootSelectedItem => SelectedItem != null && SelectedItem.Parent == null;
+
+    private void NotifyTreeToolbarProperties() {
+        OnPropertyChanged(nameof(CanGroupSelection));
+        OnPropertyChanged(nameof(CanUngroupSelection));
+        OnPropertyChanged(nameof(CanReorderRootSelectedItem));
     }
 
     // Empty constructor to preview works on IDE
@@ -51,10 +77,52 @@ public partial class EditPanelWindow : WindowViewModel {
         _splashScreenWindowFactory = splashScreenWindowFactory;
         _sensorPanelFinderWindowFactory = sensorPanelFinderWindowFactory;
 
-        PanelItems = sensorPanelService?.SensorPanel.Items ?? [];
+        PanelItems = sensorPanelService?.SensorPanel.Items ?? new ObservableCollection<PanelItem>();
+        ItemsTreeSource = CreateItemsTreeSource(PanelItems);
         Closed += OnWindowClosed;
 
         InitializeComponent();
+    }
+
+    private static HierarchicalTreeDataGridSource<PanelItem> CreateItemsTreeSource(ObservableCollection<PanelItem> roots) {
+        return new HierarchicalTreeDataGridSource<PanelItem>(roots) {
+            Columns = {
+                new HierarchicalExpanderColumn<PanelItem>(
+                    new TextColumn<PanelItem, string>(
+                        "Description",
+                        r => r.Description,
+                        new GridLength(1, GridUnitType.Star),
+                        null),
+                    r => r is PanelItemGroup g ? g.Children : Enumerable.Empty<PanelItem>(),
+                    null,
+                    null),
+                new TextColumn<PanelItem, string>(
+                    "Type",
+                    r => r.Type.ToString(),
+                    new GridLength(120, GridUnitType.Pixel),
+                    null),
+                new TextColumn<PanelItem, int>(
+                    "X (abs.)",
+                    r => r.EffectiveX,
+                    new GridLength(72, GridUnitType.Pixel),
+                    null),
+                new TextColumn<PanelItem, int>(
+                    "Y (abs.)",
+                    r => r.EffectiveY,
+                    new GridLength(72, GridUnitType.Pixel),
+                    null),
+                new TextColumn<PanelItem, int>(
+                    "Z",
+                    r => r.ZIndex,
+                    new GridLength(56, GridUnitType.Pixel),
+                    null),
+                new TextColumn<PanelItem, int>(
+                    "Transp. (abs.)",
+                    r => r.EffectiveTransparency,
+                    new GridLength(96, GridUnitType.Pixel),
+                    null),
+            },
+        };
     }
 
     public async void NewItemClick(object sender, RoutedEventArgs args) {
@@ -86,9 +154,13 @@ public partial class EditPanelWindow : WindowViewModel {
                 _sensorPanelService?.EditItem(item, clone);
                 SelectedItem = item;
             } else {
+                PanelItemGroup? parent = originalItem.Parent;
                 _sensorPanelService?.RemoveItem(originalItem, false, false);
-                _sensorPanelService?.AddNewItem(clone, false);
-                _sensorPanelService?.SortItems();
+                _sensorPanelService?.AddNewItem(clone, parent, false);
+                if ( parent == null ) {
+                    _sensorPanelService?.SortItems();
+                }
+
                 SelectedItem = clone;
             }
         }
@@ -99,7 +171,7 @@ public partial class EditPanelWindow : WindowViewModel {
             PanelItem clone = SelectedItem.ToDto().ToModel();
             clone.Id = Guid.NewGuid().ToString("N");
             clone.Description += " (clone)";
-            _sensorPanelService?.AddNewItem(clone);
+            _sensorPanelService?.AddNewItem(clone, SelectedItem.Parent);
             SelectedItem = clone;
         }
     }
@@ -151,6 +223,10 @@ public partial class EditPanelWindow : WindowViewModel {
     }
 
     private void UpItemClick(object? sender, RoutedEventArgs e) {
+        if ( SelectedItem?.Parent != null ) {
+            return;
+        }
+
         if ( SelectedItem != null ) {
             PanelItem selectedItem = SelectedItem;
             SelectedItem = null;
@@ -160,6 +236,10 @@ public partial class EditPanelWindow : WindowViewModel {
     }
 
     private void DownItemClick(object? sender, RoutedEventArgs e) {
+        if ( SelectedItem?.Parent != null ) {
+            return;
+        }
+
         if ( SelectedItem != null ) {
             PanelItem selectedItem = SelectedItem;
             SelectedItem = null;
@@ -168,8 +248,55 @@ public partial class EditPanelWindow : WindowViewModel {
         }
     }
 
-    private void InputElement_OnDoubleTapped(object? sender, TappedEventArgs args) {
+    private void EditPanelWindow_OnLoaded(object? sender, RoutedEventArgs e) {
+        if ( this.FindControl<TreeDataGrid>("PanelItemsTree") is not { } tree ) {
+            return;
+        }
+
+        if ( tree.RowSelection is ITreeSelectionModel treeSelection ) {
+            treeSelection.SingleSelect = false;
+        }
+
+        if ( tree.RowSelection is ITreeDataGridRowSelectionModel<PanelItem> rowSelection ) {
+            rowSelection.SelectionChanged += (_, _) => SyncSelectionFromTree(rowSelection);
+        }
+    }
+
+    private void SyncSelectionFromTree(ITreeDataGridRowSelectionModel<PanelItem> rowSelection) {
+        IReadOnlyList<PanelItem?> selected = rowSelection.SelectedItems;
+        if ( selected.Count == 0 ) {
+            _treeSelectedItems = [];
+            SelectedItem = null;
+            return;
+        }
+
+        _treeSelectedItems = selected.Where(i => i != null).Cast<PanelItem>().ToList();
+        SelectedItem = _treeSelectedItems.Count > 0 ? _treeSelectedItems[^1] : null;
+    }
+
+    private void PanelItemsTree_OnDoubleTapped(object? sender, TappedEventArgs e) {
         OpenModifyItemDialog();
+    }
+
+    private void GroupItemsClick(object? sender, RoutedEventArgs e) {
+        if ( _sensorPanelService == null || !CanGroupSelection ) {
+            return;
+        }
+
+        if ( _sensorPanelService.TryGroupItems(_treeSelectedItems.ToList()) ) {
+            NotifyTreeToolbarProperties();
+        }
+    }
+
+    private void UngroupClick(object? sender, RoutedEventArgs e) {
+        if ( _sensorPanelService == null || SelectedItem is not PanelItemGroup group ) {
+            return;
+        }
+
+        if ( _sensorPanelService.TryUngroup(group) ) {
+            SelectedItem = null;
+            NotifyTreeToolbarProperties();
+        }
     }
 
     private void InputElement_OnKeyUp(object? sender, KeyEventArgs e) {

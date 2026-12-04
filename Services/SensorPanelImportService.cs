@@ -56,8 +56,7 @@ public class SensorPanelImportService {
             string imagesDir = Path.Combine(tempDir, "images");
             Directory.CreateDirectory(imagesDir);
 
-            IEnumerable<string> imagePaths = _sensorPanelService.SensorPanel.Items
-                                                                .OfType<PanelItemImage>()
+            IEnumerable<string> imagePaths = PanelItemHierarchy.AllImages(_sensorPanelService.SensorPanel.Items)
                                                                 .Select(i => i.ImagePath)
                                                                 .Distinct()
                                                                 .Where(File.Exists);

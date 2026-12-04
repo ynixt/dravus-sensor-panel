@@ -36,6 +36,7 @@ public partial class MainWindow : WindowViewModel {
     private readonly UtilService? _utilService;
 
     private readonly Dictionary<string, Border> _controlsById = new();
+    private readonly Dictionary<PanelItemGroup, NotifyCollectionChangedEventHandler> _groupChildrenHandlers = new();
     private readonly SensorPanelService? _sensorPanelService;
     private readonly List<Border> _selectedControls = [];
     private readonly StartupService? _startupService;
@@ -599,9 +600,12 @@ public partial class MainWindow : WindowViewModel {
                     _sensorPanelService?.EditItem(item, clone);
                 }
                 else {
+                    PanelItemGroup? parent = originalItem.Parent;
                     _sensorPanelService?.RemoveItem(originalItem, false, false);
-                    _sensorPanelService?.AddNewItem(clone, false);
-                    _sensorPanelService?.SortItems();
+                    _sensorPanelService?.AddNewItem(clone, parent, false);
+                    if ( parent == null ) {
+                        _sensorPanelService?.SortItems();
+                    }
                 }
 
                 _editWindowOpen = null;
@@ -653,13 +657,7 @@ public partial class MainWindow : WindowViewModel {
 
         if ( e.OldItems != null ) {
             foreach ( PanelItem item in e.OldItems ) {
-                if ( _controlsById.TryGetValue(item.Id, out Border? control) ) {
-                    if ( !CanvasPanel.Children.Remove(control) ) {
-                        Console.WriteLine("Warning: Control was not removed on canvas");
-                    }
-                }
-
-                _controlsById.Remove(item.Id);
+                RemoveFromCanvasRecursive(item);
             }
         }
 
@@ -667,6 +665,36 @@ public partial class MainWindow : WindowViewModel {
     }
 
     private void AddToCanvas(PanelItem item) {
+        AddToCanvas(CanvasPanel, item);
+    }
+
+    private void AddToCanvas(Canvas host, PanelItem item) {
+        if ( item is PanelItemGroup group ) {
+            var innerCanvas = new Canvas();
+            var border = new Border {
+                DataContext = group,
+                Child = innerCanvas,
+                Background = Brushes.Transparent,
+            };
+
+            border.Name = MountNameForControl(group, false);
+            border.Bind(Canvas.LeftProperty, new Binding(nameof(PanelItem.X)));
+            border.Bind(Canvas.TopProperty, new Binding(nameof(PanelItem.Y)));
+            border.Bind(ZIndexProperty, new Binding(nameof(PanelItem.ZIndex)));
+            host.Children.Add(border);
+            _controlsById[group.Id] = border;
+
+            var handler = new NotifyCollectionChangedEventHandler(( _, args ) => OnGroupChildrenChanged(innerCanvas, args));
+            _groupChildrenHandlers[group] = handler;
+            group.Children.CollectionChanged += handler;
+
+            foreach ( PanelItem child in group.Children ) {
+                AddToCanvas(innerCanvas, child);
+            }
+
+            return;
+        }
+
         var panel = new Grid {
             ColumnDefinitions = new ColumnDefinitions {
                 new[] {
@@ -709,13 +737,12 @@ public partial class MainWindow : WindowViewModel {
                 Child = panel,
             };
 
-            CanvasPanel.Children.Add(border);
+            host.Children.Add(border);
 
             border.Bind(ZIndexProperty, new Binding(nameof(item.ZIndex)));
             border.Bind(Canvas.LeftProperty, new Binding(nameof(item.X)));
             border.Bind(Canvas.TopProperty, new Binding(nameof(item.Y)));
-            border.Bind(OpacityProperty, new Binding(nameof(item.Opacity)));
-
+            border.Bind(OpacityProperty, new Binding(nameof(item.EffectiveOpacity)));
 
             panel.Children.Add(control);
 
@@ -744,6 +771,42 @@ public partial class MainWindow : WindowViewModel {
                 control.InvalidateMeasure();
                 control.Measure(CanvasPanel.Bounds.Size);
             }
+        }
+    }
+
+    private void OnGroupChildrenChanged(Canvas innerCanvas, NotifyCollectionChangedEventArgs e) {
+        if ( e.NewItems != null ) {
+            foreach ( PanelItem child in e.NewItems ) {
+                AddToCanvas(innerCanvas, child);
+            }
+        }
+
+        if ( e.OldItems != null ) {
+            foreach ( PanelItem child in e.OldItems ) {
+                RemoveFromCanvasRecursive(child);
+            }
+        }
+    }
+
+    private void RemoveFromCanvasRecursive(PanelItem item) {
+        if ( item is PanelItemGroup group ) {
+            if ( _groupChildrenHandlers.Remove(group, out NotifyCollectionChangedEventHandler? handler) ) {
+                group.Children.CollectionChanged -= handler;
+            }
+
+            foreach ( PanelItem child in group.Children.ToList() ) {
+                RemoveFromCanvasRecursive(child);
+            }
+        }
+
+        if ( _controlsById.Remove(item.Id, out Border? border) ) {
+            RemoveBorderFromVisualParent(border);
+        }
+    }
+
+    private static void RemoveBorderFromVisualParent(Border border) {
+        if ( border.Parent is Panel panel ) {
+            panel.Children.Remove(border);
         }
     }
 
@@ -791,8 +854,11 @@ public partial class MainWindow : WindowViewModel {
     }
 
     private string? GetFirstControlName(StyledElement? control) {
-        if ( control?.Parent == null ) return null;
-        if ( control.Name != null && control is ContentControl ) return control.Name;
+        if ( control == null ) return null;
+
+        if ( !string.IsNullOrEmpty(control.Name) && control.Name.StartsWith("$-", StringComparison.Ordinal) ) {
+            return control.Name;
+        }
 
         return GetFirstControlName(control.Parent);
     }

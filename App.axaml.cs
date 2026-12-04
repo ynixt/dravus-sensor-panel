@@ -32,8 +32,8 @@ public class App : Application {
             infoExtractor.Dispose();
         }
 
-        foreach ( PanelItem sensorPanelItem in ServiceProvider.GetRequiredService<SensorPanelService>().SensorPanel
-                                                              .Items ) {
+        foreach ( PanelItem sensorPanelItem in PanelItemHierarchy.Flatten(
+                     ServiceProvider.GetRequiredService<SensorPanelService>().SensorPanel.Items) ) {
             sensorPanelItem.Dispose();
         }
     }

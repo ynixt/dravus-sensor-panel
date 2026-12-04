@@ -30,6 +30,14 @@ Welcome to the **open source** solution to build amazing Sensor Panels!
 ## Download
 You can download the latest release [here](https://github.com/ynixt/dravus-sensor-panel/releases).
 
+### Windows setup
+
+**PawnIO is required on Windows** to read sensors that need direct hardware access. Libre Hardware Monitor replaced WinRing0 with PawnIO starting in version 0.9.5.
+
+1. Open the [official PawnIO website](https://pawnio.eu/) and click **Download Now** to download `PawnIO_setup.exe`.
+2. Run `PawnIO_setup.exe`, approve the Windows administrator prompt, and complete the installation using the official signed edition.
+3. Open Dravus Sensor Panel and check that hardware readings appear in the sensor list.
+
 ## Contribute
 
 Want to contribute? You are more than welcome :satisfied:

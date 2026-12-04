@@ -159,6 +159,8 @@ public class LibreHardwareExtractor : InfoExtractor {
                 return _unitRepository.GetUnitById(UnitUnitsNet.GetIdFromEnum(RatioUnit.DecimalFraction))!;
             case SensorType.TimeSpan:
                 return _unitRepository.GetUnitById(UnitUnitsNet.GetIdFromEnum(DurationUnit.Second))!;
+            case SensorType.Timing:
+                return _unitRepository.GetUnitById(UnitUnitsNet.GetIdFromEnum(DurationUnit.Nanosecond))!;
             case SensorType.Noise:
                 return _unitRepository.GetUnitById(UnitUnitsNet.GetIdFromEnum(LevelUnit.Decibel))!;
             case SensorType.Conductivity:

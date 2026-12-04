@@ -53,6 +53,7 @@ public class SensorPanelFileService {
                                          [SensorPanelItemType.SensorChart.ToString()] = typeof(PanelItemChartDto),
                                          [SensorPanelItemType.Image.ToString()] = typeof(PanelItemImageDto),
                                          [SensorPanelItemType.SensorObject.ToString()] = typeof(PanelItemObjectDto),
+                                         [SensorPanelItemType.Group.ToString()] = typeof(PanelItemGroupDto),
                                      };
 
                                      o.AddKeyValueTypeDiscriminator<PanelItemDto>("type", keyMappings);

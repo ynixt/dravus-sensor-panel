@@ -6,4 +6,5 @@ public enum SensorPanelItemType {
     SensorObject,
     SensorChart,
     Image,
+    Group,
 }
