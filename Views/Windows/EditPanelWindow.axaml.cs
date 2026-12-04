@@ -4,10 +4,12 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Models.TreeDataGrid;
 using Avalonia.Controls.Selection;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models;
 using DravusSensorPanel.Services;
 
@@ -96,9 +98,9 @@ public partial class EditPanelWindow : WindowViewModel {
                     r => r is PanelItemGroup g ? g.Children : Enumerable.Empty<PanelItem>(),
                     null,
                     null),
-                new TextColumn<PanelItem, string>(
+                new TextColumn<PanelItem, SensorPanelItemType>(
                     "Type",
-                    r => r.Type.ToString(),
+                    r => r.Type,
                     new GridLength(120, GridUnitType.Pixel),
                     null),
                 new TextColumn<PanelItem, int>(
@@ -206,11 +208,15 @@ public partial class EditPanelWindow : WindowViewModel {
     }
 
     private void RestartApp() {
-        MainWindow?.CloseWithoutKillApp();
-
         SplashScreenWindow? splashScreen = _splashScreenWindowFactory?.Invoke();
-        splashScreen?.Show();
+        if ( splashScreen == null ) return;
 
+        if ( Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop ) {
+            desktop.MainWindow = splashScreen;
+        }
+        splashScreen.Show();
+
+        MainWindow?.CloseWithoutKillApp();
         Close();
     }
 

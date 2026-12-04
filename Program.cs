@@ -1,6 +1,6 @@
 ﻿using System;
 using Avalonia;
-using Avalonia.ReactiveUI;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace DravusSensorPanel;
 
@@ -20,6 +20,6 @@ internal sealed class Program {
                          .UsePlatformDetect()
                          .WithInterFont()
                          .LogToTrace()
-                         .UseReactiveUI();
+                         .UseReactiveUI(_ => { });
     }
 }

@@ -22,7 +22,8 @@ using MsBox.Avalonia.Base;
 using MsBox.Avalonia.Dto;
 using MsBox.Avalonia.Enums;
 using MsBox.Avalonia.Models;
-using ReactiveUI;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
 using Control = Avalonia.Controls.Control;
 using MouseButton = Avalonia.Input.MouseButton;
 
@@ -116,43 +117,43 @@ public partial class MainWindow : WindowViewModel {
 
         _windowPropertiesDisposables = [
             sensorPanel.WhenAnyValue(sp => sp.BackgroundBrush)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(newBackground => { Background = newBackground; }),
             sensorPanel.WhenAnyValue(sp => sp.Width)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(newWidth => { Width = newWidth; }),
             sensorPanel.WhenAnyValue(sp => sp.Height)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(newHeight => { Height = newHeight; }),
             sensorPanel.WhenAnyValue(sp => sp.X)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(newX => {
                            if ( _isUpdatingPanelFromWindow || WindowState == WindowState.Maximized ) return;
 
                            ApplyPanelPosition(sensorPanel, newX, sensorPanel.Y);
                        }),
             sensorPanel.WhenAnyValue(sp => sp.Y)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(newY => {
                            if ( _isUpdatingPanelFromWindow || WindowState == WindowState.Maximized ) return;
 
                            ApplyPanelPosition(sensorPanel, sensorPanel.X, newY);
                        }),
             sensorPanel.WhenAnyValue(sp => sp.Display)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(_ => {
                            if ( _isUpdatingPanelFromWindow ) return;
 
                            MoveWindowToPanelDisplay(sensorPanel);
                        }),
             sensorPanel.WhenAnyValue(sp => sp.Maximized)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(isMaximized => { ApplyPanelWindowState(sensorPanel, isMaximized); }),
             sensorPanel.WhenAnyValue(sp => sp.HideBar)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(ChangeBar),
             sensorPanel.WhenAnyValue(sp => sp.StartWithSystem)
-                       .ObserveOn(RxApp.MainThreadScheduler)
+                       .ObserveOn(RxSchedulers.MainThreadScheduler)
                        .Subscribe(startWithSystem => {
                            if ( startWithSystem ) {
                                _startupService?.Enable();
@@ -166,7 +167,7 @@ public partial class MainWindow : WindowViewModel {
                           h => SizeChanged -= h
                       )
                       .Throttle(TimeSpan.FromMilliseconds(throttleSeconds))
-                      .ObserveOn(RxApp.MainThreadScheduler)
+                      .ObserveOn(RxSchedulers.MainThreadScheduler)
                       .Select(e => e.EventArgs)
                       .Subscribe(OnMainWindowSizeChanged),
             Observable.FromEventPattern<EventHandler<PixelPointEventArgs>, PixelPointEventArgs>(
@@ -174,21 +175,18 @@ public partial class MainWindow : WindowViewModel {
                           h => PositionChanged -= h
                       )
                       .Throttle(TimeSpan.FromMilliseconds(throttleSeconds))
-                      .ObserveOn(RxApp.MainThreadScheduler)
+                      .ObserveOn(RxSchedulers.MainThreadScheduler)
                       .Select(e => e.EventArgs)
                       .Subscribe(OnMainWindowPositionChange),
             this.GetObservable(WindowStateProperty)
                 .DistinctUntilChanged()
-                .ObserveOn(RxApp.MainThreadScheduler)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(OnMainWindowStateChanged),
         ];
     }
 
     private void ChangeBar(bool shouldHide) {
-        // ExtendClientAreaToDecorationsHint = shouldHide;
-        // ExtendClientAreaChromeHints =
-        //     shouldHide ? ExtendClientAreaChromeHints.NoChrome : ExtendClientAreaChromeHints.Default;
-        SystemDecorations = shouldHide ? SystemDecorations.None : SystemDecorations.Full;
+        WindowDecorations = shouldHide ? WindowDecorations.None : WindowDecorations.Full;
     }
 
     private void ApplyPanelPosition(SensorPanel sensorPanel, int x, int y) {
@@ -256,7 +254,7 @@ public partial class MainWindow : WindowViewModel {
         _subscriptionDisposable?.Dispose();
         _subscriptionDisposable = Observable
                                   .Interval(TimeSpan.FromMilliseconds(1000))
-                                  .ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ => {
+                                  .ObserveOn(RxSchedulers.MainThreadScheduler).Subscribe(_ => {
                                       _infoExtractors?.ToList().ForEach(e => e.Update());
                                   });
     }

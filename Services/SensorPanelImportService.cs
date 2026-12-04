@@ -114,8 +114,7 @@ public class SensorPanelImportService {
 
             //---------------- sensorpanel.yaml ----------------
             string panelPath = Path.Combine(tempDir, "sensorpanel.yaml");
-            _sensorPanelService.LoadSensorPanel(panelPath, true);
-            _sensorPanelService.SavePanel();
+            _sensorPanelService.InstallImportedPanel(panelPath);
         }
         finally {
             if ( Directory.Exists(tempDir) ) {

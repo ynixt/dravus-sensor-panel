@@ -218,14 +218,14 @@ public partial class PanelItemFormWindow : WindowViewModel {
             _panelControl = new PanelItemInfoSensorValue(EditMode);
             _panelControl.Bind(PanelItemInfoSensorValue.SensorsProperty, new Binding(nameof(NumberSensors)));
             _panelControl.Bind(PanelItemInfoSensorValue.SelectedSensorProperty,
-                new Binding(nameof(SelectedNumberSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedNumberSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorValue.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
         else if ( PanelItem is PanelItemObjectSensor ) {
             _panelControl = new PanelItemInfoSensorObject(EditMode);
             _panelControl.Bind(PanelItemInfoSensorObject.SensorsProperty, new Binding(nameof(ObjectSensors)));
             _panelControl.Bind(PanelItemInfoSensorObject.SelectedSensorProperty,
-                new Binding(nameof(SelectedObjectSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedObjectSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorObject.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
         else if ( PanelItem is PanelItemLabel ) {
@@ -240,7 +240,7 @@ public partial class PanelItemFormWindow : WindowViewModel {
             _panelControl = new PanelItemInfoSensorChart(EditMode);
             _panelControl.Bind(PanelItemInfoSensorChart.SensorsProperty, new Binding(nameof(NumberSensors)));
             _panelControl.Bind(PanelItemInfoSensorChart.SelectedSensorProperty,
-                new Binding(nameof(SelectedNumberSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedNumberSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorChart.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
 

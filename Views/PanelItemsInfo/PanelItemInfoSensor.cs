@@ -8,7 +8,8 @@ using DravusSensorPanel.Models.Units;
 using DravusSensorPanel.Services;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
-using ReactiveUI;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Views.PanelItemsInfo;
 
@@ -40,7 +41,7 @@ public abstract class PanelItemInfoSensor : PanelItemInfo {
 
         _panelItemPropertiesDisposables = [
             GPanelItem.WhenAnyValue(p => p.Sensor)
-                      .ObserveOn(RxApp.MainThreadScheduler)
+                      .ObserveOn(RxSchedulers.MainThreadScheduler)
                       .Subscribe(s => { LoadUnits(); }),
         ];
     }

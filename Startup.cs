@@ -24,6 +24,7 @@ public static class Startup {
 
         services.AddSingleton<SensorPanelService>();
         services.AddSingleton<SensorPanelFileService>();
+        services.AddSingleton<SensorPanelMigrations>();
         services.AddSingleton<UnitService>();
         services.AddSingleton<ImageService>();
         services.AddSingleton<FileDialogService>();

@@ -98,10 +98,12 @@ public class SystemExtractor : InfoExtractor {
     private void ExtractVolume(DateTime extractionTime) {
         var sensor = SensorRepository.FindSensor<NumberSensor>(SourceName, VolumeSourceId)!;
 
-        if ( !ShouldExtract(sensor) ) return;
+        if ( !OperatingSystem.IsWindows() || !ShouldExtract(sensor) ) return;
 
-        var enumerator = new MMDeviceEnumerator();
-        MMDevice? device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+        using var enumerator = new MMDeviceEnumerator();
+        if ( !enumerator.TryGetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia, out MMDevice? endpoint) ) return;
+
+        using MMDevice device = endpoint;
         float volume = device.AudioEndpointVolume.MasterVolumeLevelScalar;
 
         if ( device.AudioEndpointVolume.Mute ) {

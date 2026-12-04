@@ -7,7 +7,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using DravusSensorPanel.Models.Dtos;
 using DynamicData;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Models;
 
@@ -25,6 +25,7 @@ public class SensorPanel : SuperReactiveObject {
     private SolidColorBrush? _cachedBackgroundBrush;
 
     public ObservableCollection<PanelItem> Items { get; private init; } = new();
+    public int SdkVersion { get; internal set; } = SensorPanelDto.CurrentSdkVersion;
 
     public int X {
         get => _x;
@@ -85,14 +86,14 @@ public class SensorPanel : SuperReactiveObject {
             Items = Items.Select(item => item.ToDto()).ToList(), X = X, Y = Y, Width = Width, Height = Height,
             HideBar = HideBar,
             Maximized = Maximized, DisplayIndex = window.Screens.All.IndexOf(Display), Background = Background,
-            StartWithSystem = StartWithSystem,
+            StartWithSystem = StartWithSystem, SdkVersion = SdkVersion,
         };
     }
 
     public SensorPanel Clone() {
         return new SensorPanel {
             Items = Items, X = X, Y = Y, Width = Width, Height = Height, HideBar = HideBar, Maximized = Maximized,
-            Display = Display, Background = Background, StartWithSystem = StartWithSystem,
+            Display = Display, Background = Background, StartWithSystem = StartWithSystem, SdkVersion = SdkVersion,
         };
     }
 

@@ -30,6 +30,8 @@ Welcome to the **open source** solution to build amazing Sensor Panels!
 ## Download
 You can download the latest release [here](https://github.com/ynixt/dravus-sensor-panel/releases).
 
+The portable build requires the [.NET 11 runtime](https://dotnet.microsoft.com/download/dotnet/11.0). The self-contained Windows x64 build includes it.
+
 ### Windows setup
 
 **PawnIO is required on Windows** to read sensors that need direct hardware access. Libre Hardware Monitor replaced WinRing0 with PawnIO starting in version 0.9.5.
@@ -45,8 +47,8 @@ Want to contribute? You are more than welcome :satisfied:
 Did you find a bug? Please open an issue.
 
 Do you want to open a PR? Nice! Our current stack is:
-- dotnet 8.0
-- [Avalonia 11](https://github.com/AvaloniaUI/Avalonia)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- [Avalonia 12](https://github.com/AvaloniaUI/Avalonia)
 
 Enjoy!
 

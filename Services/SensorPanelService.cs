@@ -2,11 +2,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using DravusSensorPanel.Models;
+using DravusSensorPanel.Models.Dtos;
 using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Views.Windows;
 
@@ -33,18 +35,12 @@ public class SensorPanelService {
         return _sensorPanel == null ? null : PanelItemHierarchy.FindById(_sensorPanel.Items, id);
     }
 
-    public void LoadSensorPanel(
-        string filePath = SensorPanelFileService.DefaultSensorPanelPath,
-        bool ignorePersonalFields = false) {
+    public async Task LoadSensorPanelAsync(Func<Task<bool>> confirmMigration) {
         Screen display = GetPrimaryDisplay() ?? GetAllDisplays()[0];
+        SensorPanelDto? panel = await _sensorPanelFileService.LoadWithMigrationAsync(
+            SensorPanelFileService.DefaultSensorPanelPath, confirmMigration);
 
-        SensorPanel = _sensorPanelFileService.Load(filePath) ?? new SensorPanel { Display = display };
-
-        if ( ignorePersonalFields ) {
-            SensorPanel.Display = display;
-            SensorPanel.X = 0;
-            SensorPanel.Y = 0;
-        }
+        SensorPanel = panel?.ToModel() ?? new SensorPanel { Display = display };
 
         ChangeSensorPanelXY(SensorPanel.X, SensorPanel.Y);
 
@@ -57,6 +53,12 @@ public class SensorPanelService {
         NormaliseSort();
 
         SensorPanel.StartWithSystem = _startupService?.IsEnabled() ?? false;
+    }
+
+    public void InstallImportedPanel(string filePath) {
+        Screen display = GetPrimaryDisplay() ?? GetAllDisplays()[0];
+        int displayIndex = GetAllDisplays().ToList().IndexOf(display);
+        _sensorPanelFileService.InstallImportedPanel(filePath, displayIndex);
     }
 
     public void ChangeSensorPanelXY(int x, int y) {
@@ -77,7 +79,11 @@ public class SensorPanelService {
     }
 
     public void SavePanel(string filePath = SensorPanelFileService.DefaultSensorPanelPath) {
-        _sensorPanelFileService.Save(_sensorPanel!, filePath);
+        SensorPanelDto panel = SensorPanel.ToDto();
+        _sensorPanelFileService.Save(panel, filePath);
+        if ( filePath == SensorPanelFileService.DefaultSensorPanelPath ) {
+            SensorPanel.SdkVersion = panel.SdkVersion;
+        }
     }
 
     public void SortItems() {

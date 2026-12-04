@@ -16,10 +16,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore NuGet packages
         run: dotnet restore
@@ -51,10 +51,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore NuGet packages
         run: dotnet restore
@@ -63,7 +63,6 @@ jobs:
         run: |
           dotnet publish DravusSensorPanel.csproj \
             -c Release \
-            -f net8.0 \
             -p:PublishSingleFile=false \
             -o ./publish/portable
 

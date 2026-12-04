@@ -4,7 +4,8 @@ using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models.Dtos;
 using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Models.Units;
-using ReactiveUI;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Models;
 
@@ -134,6 +135,7 @@ public sealed class PanelItemObjectSensor : PanelItemSensor, IPanelItemText, IPa
             ReplaceRegexReplacement = ReplaceRegexReplacement,
         };
 
+        CopyUnresolvedBindingTo(clone);
         return clone;
     }
 
@@ -147,8 +149,8 @@ public sealed class PanelItemObjectSensor : PanelItemSensor, IPanelItemText, IPa
             Description = Description,
             Type = Type,
             Sort = Sort,
-            Sensor = Sensor == null ? null : new SensorDto { Source = Sensor.Source, SourceId = Sensor.SourceId },
-            Unit = Unit?.ToDto(),
+            Sensor = GetSensorBinding(),
+            Unit = GetUnitBinding(),
             Width = Width,
             FontSize = FontSize,
             FontFamily = FontFamily,

@@ -2,7 +2,8 @@
 using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Models.Units;
-using ReactiveUI;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Models;
 

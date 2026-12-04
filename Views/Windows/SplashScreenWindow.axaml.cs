@@ -1,12 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reactive.Linq;
 using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using DravusSensorPanel.Services;
 using DravusSensorPanel.Services.InfoExtractors;
+using MsBox.Avalonia;
+using MsBox.Avalonia.Enums;
 
 namespace DravusSensorPanel.Views.Windows;
 
@@ -63,14 +69,34 @@ public partial class SplashScreenWindow : WindowViewModel {
 
             if ( remaining > 0 ) Thread.Sleep(remaining);
 
-            Dispatcher.UIThread.Post(() => {
-                sensorPanelService.LoadSensorPanel();
+            Dispatcher.UIThread.Post(async () => {
+                try {
+                    await sensorPanelService.LoadSensorPanelAsync(ConfirmMigrationAsync);
+                }
+                catch ( Exception error ) when ( error is IOException or UnauthorizedAccessException ) {
+                    await MessageBoxManager.GetMessageBoxStandard("Panel migration",
+                        $"The panel could not be saved. {error.Message}").ShowAsPopupAsync(this);
+                    await sensorPanelService.LoadSensorPanelAsync(() => Task.FromResult(false));
+                }
 
                 MainWindow mainWindow = mainWindowFactory.Invoke();
+                if ( Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop ) {
+                    desktop.MainWindow = mainWindow;
+                }
                 mainWindow.Show();
                 Close();
             });
         }).Start();
+    }
+
+    private async Task<bool> ConfirmMigrationAsync() {
+        ButtonResult result = await MessageBoxManager.GetMessageBoxStandard(
+            "Migrate sensor panel",
+            "This panel uses an older SDK version. Migrate its sensor references and save the updated panel? " +
+            "If you cancel, unavailable sensors will remain blank. The prompt will return on the next launch unless the panel is saved.",
+            ButtonEnum.OkCancel).ShowAsPopupAsync(this);
+
+        return result == ButtonResult.Ok;
     }
 
     private string GetLoadingImageUrl(int i) {

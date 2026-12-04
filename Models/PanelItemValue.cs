@@ -5,7 +5,7 @@ using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Models.Units;
 using DravusSensorPanel.Services;
 using Microsoft.Extensions.DependencyInjection;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Models;
 
@@ -98,7 +98,7 @@ public sealed class PanelItemValue : PanelItemNumberSensor, IPanelItemText, IPan
 
     public string Label {
         get {
-            if ( NumberSensor == null ) return TransformLabel(Format(0));
+            if ( NumberSensor == null ) return string.Empty;
 
             double raw = ValueType switch {
                 PanelItemSensorValueType.Value => NumberSensor.Value ?? 0,
@@ -144,6 +144,7 @@ public sealed class PanelItemValue : PanelItemNumberSensor, IPanelItemText, IPan
             ReplaceRegexReplacement = ReplaceRegexReplacement,
         };
 
+        CopyUnresolvedBindingTo(clone);
         return clone;
     }
 
@@ -157,8 +158,8 @@ public sealed class PanelItemValue : PanelItemNumberSensor, IPanelItemText, IPan
             Description = Description,
             Type = Type,
             Sort = Sort,
-            Sensor = Sensor == null ? null : new SensorDto { Source = Sensor.Source, SourceId = Sensor.SourceId },
-            Unit = Unit?.ToDto(),
+            Sensor = GetSensorBinding(),
+            Unit = GetUnitBinding(),
             NumDecimalPlaces = NumDecimalPlaces,
             ValueType = ValueType,
             Width = Width,

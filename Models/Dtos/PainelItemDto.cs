@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Avalonia.Media;
 using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models;
+using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,16 +38,22 @@ public abstract class PanelItemSensorDto : PanelItemDto {
     protected void CopySensorBase(PanelItemSensor target) {
         CopyBaseToTarget(target);
 
-        target.Sensor = Sensor == null
-            ? null
-            : App.ServiceProvider!
-                 .GetRequiredService<SensorRepository>()
-                 .FindSensor(Sensor.Source, Sensor.SourceId);
+        var sensors = App.ServiceProvider!.GetRequiredService<SensorRepository>();
+        Sensor? sensor = Sensor is { Source: not null, SourceId: not null }
+            ? sensors.FindSensor(Sensor.Source, Sensor.SourceId)
+            : null;
+        if ( !AcceptsSensor(sensor) ) {
+            target.KeepUnresolvedBinding(Sensor, Unit);
+            return;
+        }
 
-        target.Unit = target.Sensor == null || Unit == null
-            ? null
-            : App.ServiceProvider!.GetRequiredService<UnitRepository>().GetUnitById(Unit.Id);
+        target.Sensor = sensor;
+        target.Unit = Unit == null ? null : App.ServiceProvider!.GetRequiredService<UnitRepository>().GetUnitById(Unit.Id);
     }
+
+    internal bool AcceptsSensor(Sensor? sensor) => this is PanelItemObjectDto
+        ? sensor is ObjectSensor
+        : sensor is NumberSensor;
 }
 
 public abstract class PanelItemNumberSensorDto : PanelItemSensorDto {
@@ -55,19 +62,9 @@ public abstract class PanelItemNumberSensorDto : PanelItemSensorDto {
 
     protected void CopySensorBase(PanelItemNumberSensor target) {
         base.CopySensorBase(target);
-        CopyBaseToTarget(target);
 
         target.NumDecimalPlaces = NumDecimalPlaces;
         target.ValueType = ValueType;
-        target.Sensor = Sensor == null
-            ? null
-            : App.ServiceProvider!
-                 .GetRequiredService<SensorRepository>()
-                 .FindSensor(Sensor.Source, Sensor.SourceId);
-
-        target.Unit = target.Sensor == null || Unit == null
-            ? null
-            : App.ServiceProvider!.GetRequiredService<UnitRepository>().GetUnitById(Unit.Id);
     }
 }
 
