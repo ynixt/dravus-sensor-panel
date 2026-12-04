@@ -5,7 +5,7 @@ using Avalonia;
 using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models;
 using DravusSensorPanel.Models.Sensors;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Views.PanelItemsInfo;
 
@@ -106,7 +106,7 @@ public partial class PanelItemInfoSensorChart : PanelItemInfoNumberSensor {
     protected override void OnAttached(object? sender, VisualTreeAttachmentEventArgs e) {
         base.OnAttached(sender, e);
 
-        _panelItemDisposable = this.GetObservable(PanelItemProperty).ObserveOn(RxApp.MainThreadScheduler)
+        _panelItemDisposable = this.GetObservable(PanelItemProperty).ObserveOn(RxSchedulers.MainThreadScheduler)
                                    .Subscribe(_ => { TrackPanelPropertiesChanged(); });
     }
 

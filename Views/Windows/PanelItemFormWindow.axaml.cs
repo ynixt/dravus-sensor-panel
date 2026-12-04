@@ -40,7 +40,9 @@ public partial class PanelItemFormWindow : WindowViewModel {
         set {
             if ( _itemTypeSelectedIndex != value ) {
                 _itemTypeSelectedIndex = value;
-                SelectedItemChanged(_itemTypeSelectedIndex);
+                if ( value != null ) {
+                    SelectedItemChanged(_itemTypeSelectedIndex!.Value);
+                }
             }
         }
     }
@@ -110,12 +112,29 @@ public partial class PanelItemFormWindow : WindowViewModel {
     }
 
     public void LoadToEdit(PanelItem panelItem) {
+        if ( panelItem is PanelItemGroup groupItem ) {
+            RemovePanelControlFromGrid();
+            ItemTypeSelectedIndex = null;
+            PanelItem = groupItem;
+
+            _panelControl = new PanelItemInfoGroup(EditMode);
+            _panelControl.Bind(PanelItemInfoGroup.PanelItemProperty, new Binding(nameof(PanelItem)));
+
+            Grid.SetRow(_panelControl, 1);
+            _grid.Children.Add(_panelControl);
+
+            OnPropertyChanged(nameof(ItemTypeSelectedIndex));
+            OnPropertyChanged(nameof(PanelItem));
+            return;
+        }
+
         ItemTypeSelectedIndex = panelItem.Type switch {
             SensorPanelItemType.SensorValue => 0,
             SensorPanelItemType.SensorObject => 1,
             SensorPanelItemType.SensorChart => 2,
             SensorPanelItemType.Label => 3,
             SensorPanelItemType.Image => 4,
+            _ => throw new InvalidOperationException(),
         };
 
         PanelItem = panelItem;
@@ -136,7 +155,7 @@ public partial class PanelItemFormWindow : WindowViewModel {
         Cancel();
     }
 
-    private void SelectedItemChanged(int? item) {
+    private void SelectedItemChanged(int item) {
         OnPropertyChanged(nameof(ItemTypeSelectedIndex));
 
         string id = Guid.NewGuid().ToString();
@@ -199,14 +218,14 @@ public partial class PanelItemFormWindow : WindowViewModel {
             _panelControl = new PanelItemInfoSensorValue(EditMode);
             _panelControl.Bind(PanelItemInfoSensorValue.SensorsProperty, new Binding(nameof(NumberSensors)));
             _panelControl.Bind(PanelItemInfoSensorValue.SelectedSensorProperty,
-                new Binding(nameof(SelectedNumberSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedNumberSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorValue.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
         else if ( PanelItem is PanelItemObjectSensor ) {
             _panelControl = new PanelItemInfoSensorObject(EditMode);
             _panelControl.Bind(PanelItemInfoSensorObject.SensorsProperty, new Binding(nameof(ObjectSensors)));
             _panelControl.Bind(PanelItemInfoSensorObject.SelectedSensorProperty,
-                new Binding(nameof(SelectedObjectSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedObjectSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorObject.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
         else if ( PanelItem is PanelItemLabel ) {
@@ -221,7 +240,7 @@ public partial class PanelItemFormWindow : WindowViewModel {
             _panelControl = new PanelItemInfoSensorChart(EditMode);
             _panelControl.Bind(PanelItemInfoSensorChart.SensorsProperty, new Binding(nameof(NumberSensors)));
             _panelControl.Bind(PanelItemInfoSensorChart.SelectedSensorProperty,
-                new Binding(nameof(SelectedNumberSensor), BindingMode.TwoWay));
+                new Binding(nameof(SelectedNumberSensor)) { Mode = BindingMode.TwoWay });
             _panelControl.Bind(PanelItemInfoSensorChart.PanelItemProperty, new Binding(nameof(PanelItem)));
         }
 
@@ -263,6 +282,7 @@ public partial class PanelItemFormWindow : WindowViewModel {
             SensorPanelItemType.SensorObject => MountNameForItem(item as PanelItemSensor, "text"),
             SensorPanelItemType.Label => "label",
             SensorPanelItemType.Image => "image",
+            SensorPanelItemType.Group => "group",
             _ => "",
         };
     }

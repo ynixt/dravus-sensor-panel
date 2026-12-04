@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Reactive.Linq;
 using DravusSensorPanel.Models;
-using ReactiveUI;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Views.PanelItemsInfo;
 
@@ -19,7 +20,7 @@ public abstract class PanelItemInfoNumberSensor : PanelItemInfoSensor {
         base.TrackPanelPropertiesChanged();
 
         _panelItemPropertiesDisposables!.Add(( GPanelItem as PanelItemNumberSensor ).WhenAnyValue(p => p.ValueType)
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(s => {
                 ValueTypeIndex =
                     ( int ) ( GPanelItem as PanelItemNumberSensor )!

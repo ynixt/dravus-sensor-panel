@@ -12,7 +12,7 @@ using MsBox.Avalonia.Dto;
 using MsBox.Avalonia.Enums;
 using MsBox.Avalonia.Models;
 using Octokit;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Views.Windows;
 

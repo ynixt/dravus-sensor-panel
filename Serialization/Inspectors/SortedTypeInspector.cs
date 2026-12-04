@@ -21,7 +21,15 @@ public class SortedTypeInspector : TypeInspectorSkeleton {
         return enumValue.ToString();
     }
 
-    public override IEnumerable<IPropertyDescriptor> GetProperties(Type type, object container) {
+    public override bool HasParseMethod(Type type) {
+        return _innerTypeInspector.HasParseMethod(type);
+    }
+
+    public override object? Parse(string value, Type type) {
+        return _innerTypeInspector.Parse(value, type);
+    }
+
+    public override IEnumerable<IPropertyDescriptor> GetProperties(Type type, object? container) {
         return _innerTypeInspector.GetProperties(type, container).OrderBy(x => x.Name);
     }
 }

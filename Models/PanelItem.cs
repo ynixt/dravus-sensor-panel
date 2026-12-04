@@ -2,7 +2,7 @@ using System;
 using Avalonia.Media;
 using DravusSensorPanel.Enums;
 using DravusSensorPanel.Models.Dtos;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace DravusSensorPanel.Models;
 
@@ -46,8 +46,27 @@ public abstract class PanelItem : SuperReactiveObject, IDisposable {
     private int _y;
     private int _sort;
     private int _transparency;
+    private PanelItemGroup? _parent;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>When set, <see cref="X"/>, <see cref="Y"/> and <see cref="Transparency"/> are relative to this parent group.</summary>
+    public PanelItemGroup? Parent {
+        get => _parent;
+        internal set {
+            if ( !SetField(ref _parent, value) ) return;
+            NotifySubtreePlacementMetrics();
+        }
+    }
+
+    public int EffectiveX => X + ( Parent?.EffectiveX ?? 0 );
+
+    public int EffectiveY => Y + ( Parent?.EffectiveY ?? 0 );
+
+    /// <summary>Transparency values along the parent chain are summed (0–100).</summary>
+    public int EffectiveTransparency => Math.Min(100, Transparency + ( Parent?.EffectiveTransparency ?? 0 ));
+
+    public double EffectiveOpacity => 1d - ( EffectiveTransparency / 100d );
 
     public int ZIndex {
         get => _zIndex;
@@ -59,6 +78,7 @@ public abstract class PanelItem : SuperReactiveObject, IDisposable {
         set {
             if ( !SetField(ref _x, value) ) return;
             XChanged(_x);
+            NotifyPlacementMetricsAfterSelfChange();
         }
     }
 
@@ -67,6 +87,7 @@ public abstract class PanelItem : SuperReactiveObject, IDisposable {
         set {
             if ( !SetField(ref _y, value) ) return;
             YChanged(_y);
+            NotifyPlacementMetricsAfterSelfChange();
         }
     }
 
@@ -91,11 +112,37 @@ public abstract class PanelItem : SuperReactiveObject, IDisposable {
         set {
             int normalized = Math.Clamp(value, 0, 100);
             if ( !SetField(ref _transparency, normalized) ) return;
-            this.RaisePropertyChanged(nameof(Opacity));
+            NotifyPlacementMetricsAfterSelfChange();
         }
     }
 
-    public double Opacity => 1d - ( Transparency / 100d );
+    public double Opacity => EffectiveOpacity;
+
+    protected void NotifyOwnPlacementMetrics() {
+        this.RaisePropertyChanged(nameof(EffectiveX));
+        this.RaisePropertyChanged(nameof(EffectiveY));
+        this.RaisePropertyChanged(nameof(EffectiveTransparency));
+        this.RaisePropertyChanged(nameof(EffectiveOpacity));
+        this.RaisePropertyChanged(nameof(Opacity));
+    }
+
+    protected void NotifyPlacementMetricsAfterSelfChange() {
+        NotifyOwnPlacementMetrics();
+        if ( this is PanelItemGroup group ) {
+            foreach ( PanelItem child in group.Children ) {
+                child.NotifySubtreePlacementMetrics();
+            }
+        }
+    }
+
+    internal void NotifySubtreePlacementMetrics() {
+        NotifyOwnPlacementMetrics();
+        if ( this is PanelItemGroup group ) {
+            foreach ( PanelItem child in group.Children ) {
+                child.NotifySubtreePlacementMetrics();
+            }
+        }
+    }
 
     public virtual void Reload() {
     }

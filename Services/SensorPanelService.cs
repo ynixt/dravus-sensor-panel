@@ -1,12 +1,14 @@
-﻿﻿using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using DravusSensorPanel.Models;
+using DravusSensorPanel.Models.Dtos;
 using DravusSensorPanel.Models.Sensors;
 using DravusSensorPanel.Views.Windows;
 
@@ -30,25 +32,19 @@ public class SensorPanelService {
     }
 
     public PanelItem? GetItemById(string id) {
-        return _sensorPanel?.Items.FirstOrDefault(item => item.Id == id);
+        return _sensorPanel == null ? null : PanelItemHierarchy.FindById(_sensorPanel.Items, id);
     }
 
-    public void LoadSensorPanel(
-        string filePath = SensorPanelFileService.DefaultSensorPanelPath,
-        bool ignorePersonalFields = false) {
+    public async Task LoadSensorPanelAsync(Func<Task<bool>> confirmMigration) {
         Screen display = GetPrimaryDisplay() ?? GetAllDisplays()[0];
+        SensorPanelDto? panel = await _sensorPanelFileService.LoadWithMigrationAsync(
+            SensorPanelFileService.DefaultSensorPanelPath, confirmMigration);
 
-        SensorPanel = _sensorPanelFileService.Load(filePath) ?? new SensorPanel { Display = display };
-
-        if ( ignorePersonalFields ) {
-            SensorPanel.Display = display;
-            SensorPanel.X = 0;
-            SensorPanel.Y = 0;
-        }
+        SensorPanel = panel?.ToModel() ?? new SensorPanel { Display = display };
 
         ChangeSensorPanelXY(SensorPanel.X, SensorPanel.Y);
 
-        foreach ( PanelItem item in SensorPanel.Items ) {
+        foreach ( PanelItem item in PanelItemHierarchy.Flatten(SensorPanel.Items) ) {
             if ( item is PanelItemSensor { Sensor: not null } itemSensor ) {
                 itemSensor.Sensor.InUse = true;
             }
@@ -57,6 +53,12 @@ public class SensorPanelService {
         NormaliseSort();
 
         SensorPanel.StartWithSystem = _startupService?.IsEnabled() ?? false;
+    }
+
+    public void InstallImportedPanel(string filePath) {
+        Screen display = GetPrimaryDisplay() ?? GetAllDisplays()[0];
+        int displayIndex = GetAllDisplays().ToList().IndexOf(display);
+        _sensorPanelFileService.InstallImportedPanel(filePath, displayIndex);
     }
 
     public void ChangeSensorPanelXY(int x, int y) {
@@ -77,7 +79,11 @@ public class SensorPanelService {
     }
 
     public void SavePanel(string filePath = SensorPanelFileService.DefaultSensorPanelPath) {
-        _sensorPanelFileService.Save(_sensorPanel!, filePath);
+        SensorPanelDto panel = SensorPanel.ToDto();
+        _sensorPanelFileService.Save(panel, filePath);
+        if ( filePath == SensorPanelFileService.DefaultSensorPanelPath ) {
+            SensorPanel.SdkVersion = panel.SdkVersion;
+        }
     }
 
     public void SortItems() {
@@ -133,7 +139,16 @@ public class SensorPanelService {
     }
 
     public void AddNewItem(PanelItem item, bool persist = true) {
-        SensorPanel.Items.Add(item);
+        AddNewItem(item, null, persist);
+    }
+
+    public void AddNewItem(PanelItem item, PanelItemGroup? parent, bool persist = true) {
+        if ( parent != null ) {
+            parent.Children.Add(item);
+        }
+        else {
+            SensorPanel.Items.Add(item);
+        }
 
         if ( item is PanelItemSensor { Sensor: not null } itemSensor ) {
             itemSensor.Sensor.InUse = true;
@@ -142,27 +157,35 @@ public class SensorPanelService {
         item.Reload();
 
         if ( persist ) {
-            if ( SensorPanel.Items.Count != 0 && item.Sort == 0 ) {
-                item.Sort = SensorPanel.Items.Count;
+            int siblingCount = parent != null ? parent.Children.Count : SensorPanel.Items.Count;
+            if ( siblingCount != 0 && item.Sort == 0 ) {
+                item.Sort = siblingCount;
             }
 
-            SortItems();
-            NormaliseSort();
+            if ( parent == null ) {
+                SortItems();
+                NormaliseSort();
+            }
+
             SavePanel();
         }
     }
 
     private bool CheckIfSensorIsInUse(Sensor sensor) {
-        return SensorPanel.Items.FirstOrDefault(s => s is PanelItemSensor pis && pis.Sensor?.Id == sensor.Id) != null;
+        return PanelItemHierarchy.Flatten(SensorPanel.Items)
+                                .FirstOrDefault(s => s is PanelItemSensor pis && pis.Sensor?.Id == sensor.Id) != null;
     }
 
     public void EditItem(PanelItem item, PanelItem oldItem, bool persist = true) {
+        PanelItem? foundOld = PanelItemHierarchy.FindById(SensorPanel.Items, oldItem.Id);
+        PanelItemGroup? parentOfOld = foundOld?.Parent;
+
         if ( item.Type == oldItem.Type ) {
             item.Reload();
         }
         else {
-            RemoveItem(oldItem, false);
-            AddNewItem(item);
+            RemoveItem(oldItem, false, false);
+            AddNewItem(item, parentOfOld, false);
         }
 
         if ( oldItem is PanelItemSensor { Sensor: not null } oldItemSensor ) {
@@ -184,23 +207,125 @@ public class SensorPanelService {
         }
     }
 
+    /// <summary>Wraps the given items (same parent) in a new <see cref="PanelItemGroup"/> at the first item index.</summary>
+    public bool TryGroupItems(IReadOnlyList<PanelItem> items) {
+        if ( items.Count < 2 ) {
+            return false;
+        }
+
+        PanelItemGroup? commonParent = items[0].Parent;
+        if ( items.Any(i => i.Parent != commonParent) ) {
+            return false;
+        }
+
+        IList<PanelItem> list = commonParent == null ? SensorPanel.Items : commonParent.Children;
+        int firstIndex = items.Min(i => list.IndexOf(i));
+        if ( firstIndex < 0 ) {
+            return false;
+        }
+
+        int minX = items.Min(i => i.X);
+        int minY = items.Min(i => i.Y);
+
+        var group = new PanelItemGroup {
+            Description = "Group",
+            X = minX,
+            Y = minY,
+            ZIndex = items.Max(i => i.ZIndex),
+            Transparency = 0,
+        };
+
+        foreach ( PanelItem member in items.OrderBy(i => list.IndexOf(i)).ToList() ) {
+            member.X -= minX;
+            member.Y -= minY;
+            list.Remove(member);
+            group.Children.Add(member);
+        }
+
+        list.Insert(firstIndex, group);
+
+        SortItems();
+        NormaliseSort();
+        SavePanel();
+        return true;
+    }
+
+    /// <summary>Lifts children to the group's parent and removes the group. Preserves effective position and transparency.</summary>
+    public bool TryUngroup(PanelItemGroup group) {
+        PanelItem? found = PanelItemHierarchy.FindById(SensorPanel.Items, group.Id);
+        if ( found is not PanelItemGroup foundGroup ) {
+            return false;
+        }
+
+        IList<PanelItem> list = foundGroup.Parent == null ? SensorPanel.Items : foundGroup.Parent.Children;
+        int index = list.IndexOf(foundGroup);
+        if ( index < 0 ) {
+            return false;
+        }
+
+        List<PanelItem> children = foundGroup.Children.ToList();
+        list.RemoveAt(index);
+
+        if ( children.Count == 0 ) {
+            SortItems();
+            NormaliseSort();
+            SavePanel();
+            return true;
+        }
+
+        foreach ( PanelItem child in children ) {
+            child.X += foundGroup.X;
+            child.Y += foundGroup.Y;
+            child.Transparency = Math.Min(100, child.Transparency + foundGroup.Transparency);
+            foundGroup.Children.Remove(child);
+            list.Insert(index++, child);
+        }
+
+        SortItems();
+        NormaliseSort();
+        SavePanel();
+        return true;
+    }
+
     public void RemoveItem(PanelItem item, bool persist = true, bool removeImage = true) {
-        // Item can be a clone
-        PanelItem? panelFound = SensorPanel.Items.FirstOrDefault(it => it.Id == item.Id);
+        PanelItem? panelFound = PanelItemHierarchy.FindById(SensorPanel.Items, item.Id);
 
-        if ( panelFound != null ) SensorPanel.Items.Remove(panelFound);
+        if ( panelFound == null ) {
+            return;
+        }
 
-        if ( item is PanelItemSensor { Sensor: not null } itemSensor ) {
-            itemSensor.Sensor.InUse = CheckIfSensorIsInUse(itemSensor.Sensor);
+        List<PanelItem> subtree = PanelItemHierarchy.Flatten(panelFound).ToList();
+        HashSet<Sensor> sensorsToRefresh = subtree
+                                           .OfType<PanelItemSensor>()
+                                           .Select(p => p.Sensor)
+                                           .Where(s => s != null)
+                                           .Cast<Sensor>()
+                                           .ToHashSet();
+
+        if ( removeImage ) {
+            foreach ( PanelItemImage imageItem in subtree.OfType<PanelItemImage>() ) {
+                DeleteImageFromItem(imageItem);
+            }
+        }
+
+        RemoveFromTree(panelFound);
+
+        foreach ( Sensor sensor in sensorsToRefresh ) {
+            sensor.InUse = CheckIfSensorIsInUse(sensor);
         }
 
         if ( persist ) {
             NormaliseSort();
             SavePanel();
         }
+    }
 
-        if ( removeImage ) {
-            DeleteImageFromItem(item);
+    private void RemoveFromTree(PanelItem panelFound) {
+        if ( panelFound.Parent != null ) {
+            panelFound.Parent.Children.Remove(panelFound);
+        }
+        else {
+            SensorPanel.Items.Remove(panelFound);
         }
     }
 

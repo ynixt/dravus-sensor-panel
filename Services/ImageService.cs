@@ -1,10 +1,7 @@
 ﻿using System;
 using System.IO;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Processing;
+using ImageMagick;
+using ImageMagick.Configuration;
 
 namespace DravusSensorPanel.Services;
 
@@ -16,36 +13,42 @@ public class ImageInfo {
 }
 
 public class ImageService {
-    public ImageInfo CopyImage(string sourcePath, string destinationPath, string originalExt) {
-        destinationPath = destinationPath.TrimEnd('/');
-
-        (IImageEncoder, string) encoder = GetBestEncoder(originalExt);
-        string destPath = Path.Combine(sourcePath, destinationPath + encoder.Item2);
-        string fileName = Path.GetFileName(destPath);
-
-        using ( Image image = Image.Load(sourcePath) ) {
-            using ( FileStream fs = File.Open(destPath, FileMode.Create) ) {
-                image.Mutate(x => x.AutoOrient());
-                image.Metadata.ExifProfile = null;
-
-                image.Save(fs, encoder.Item1);
-
-                return new ImageInfo {
-                    Name = fileName,
-                    Path = destPath,
-                    Width = image.Width,
-                    Height = image.Height,
-                };
-            }
-        }
+    static ImageService() {
+        var configuration = ConfigurationFiles.Default;
+        configuration.Policy.Data = """
+            <policymap>
+              <policy domain="delegate" rights="none" pattern="*" />
+              <policy domain="coder" rights="none" pattern="*" />
+              <policy domain="coder" rights="read" pattern="{BMP,BMP2,BMP3,GIF,GIF87,PAM,PBM,PGM,PNM,PPM,QOI,TGA,TIFF,TIFF64,WEBP}" />
+              <policy domain="coder" rights="read|write" pattern="{JPEG,PNG}" />
+            </policymap>
+            """;
+        MagickNET.Initialize(configuration);
     }
 
-    private (IImageEncoder, string) GetBestEncoder(string originalExt) {
-        if ( originalExt.Equals(".png", StringComparison.CurrentCultureIgnoreCase) ||
-             originalExt.Equals(".webp", StringComparison.CurrentCultureIgnoreCase) ) {
-            return ( new PngEncoder(), ".png" );
+    public ImageInfo CopyImage(string sourcePath, string destinationPath, string originalExt) {
+        bool usePng = originalExt.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                      originalExt.Equals(".webp", StringComparison.OrdinalIgnoreCase);
+        string destPath = destinationPath.TrimEnd('/') + (usePng ? ".png" : ".jpg");
+        using FileStream source = File.OpenRead(sourcePath);
+        MagickFormat sourceFormat = originalExt.Equals(".tga", StringComparison.OrdinalIgnoreCase)
+            ? MagickFormat.Tga
+            : MagickFormat.Unknown;
+        using var image = new MagickImage(source, sourceFormat);
+        image.AutoOrient();
+        image.RemoveProfile("exif");
+        if ( !usePng ) {
+            image.Quality = 75;
         }
 
-        return ( new JpegEncoder(), ".jpg" );
+        using FileStream destination = File.Create(destPath);
+        image.Write(destination, usePng ? MagickFormat.Png : MagickFormat.Jpeg);
+
+        return new ImageInfo {
+            Name = Path.GetFileName(destPath),
+            Path = destPath,
+            Width = checked((int)image.Width),
+            Height = checked((int)image.Height),
+        };
     }
 }

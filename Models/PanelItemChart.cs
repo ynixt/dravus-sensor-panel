@@ -14,7 +14,7 @@ using LiveChartsCore.Kernel.Sketches;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using Microsoft.Extensions.DependencyInjection;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using SkiaSharp;
 
 namespace DravusSensorPanel.Models;
@@ -148,6 +148,7 @@ public sealed class PanelItemChart : PanelItemNumberSensor, IPanelItemSizeable {
             ChartType = ChartType,
         };
 
+        CopyUnresolvedBindingTo(clone);
         clone.UpdateChart();
 
         return clone;
@@ -164,8 +165,8 @@ public sealed class PanelItemChart : PanelItemNumberSensor, IPanelItemSizeable {
             Type = Type,
             Sort = Sort,
 
-            Sensor = Sensor == null ? null : new SensorDto { Source = Sensor.Source, SourceId = Sensor.SourceId },
-            Unit = Unit?.ToDto(),
+            Sensor = GetSensorBinding(),
+            Unit = GetUnitBinding(),
             NumDecimalPlaces = NumDecimalPlaces,
             ValueType = ValueType,
 

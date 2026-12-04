@@ -18,7 +18,9 @@
 
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
-            <ComboBox SelectedIndex="{Binding ItemTypeSelectedIndex, Mode=TwoWay}">
+            <ComboBox
+                IsVisible="{Binding ItemTypeSelectedIndex, Converter={x:Static ObjectConverters.IsNotNull}}"
+                SelectedIndex="{Binding ItemTypeSelectedIndex, Mode=TwoWay}">
                 <ComboBoxItem>Sensor value</ComboBoxItem>
                 <ComboBoxItem>Sensor text</ComboBoxItem>
                 <ComboBoxItem>Sensor chart</ComboBoxItem>

@@ -3,7 +3,12 @@ name: Build & Publish DravusSensorPanel
 on:
   push:
     branches: [master]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
@@ -16,10 +21,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore NuGet packages
         run: dotnet restore
@@ -51,10 +56,10 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore NuGet packages
         run: dotnet restore
@@ -63,7 +68,6 @@ jobs:
         run: |
           dotnet publish DravusSensorPanel.csproj \
             -c Release \
-            -f net8.0 \
             -p:PublishSingleFile=false \
             -o ./publish/portable
 
@@ -73,3 +77,87 @@ jobs:
           name: DravusSensorPanel_portable
           path: ./publish/portable
           retention-days: 30
+
+  release:
+    if: github.event_name == 'push' && !github.event.deleted
+    needs: [build-windows, build-portable]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose release tag
+        id: release-tag
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            status=0
+            git merge-base --is-ancestor HEAD refs/remotes/origin/master || status=$?
+            case "$status" in
+              0) echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT" ;;
+              1) echo "Skipping release because $GITHUB_REF_NAME is outside master history." ;;
+              *) exit "$status" ;;
+            esac
+            exit 0
+          fi
+
+          base="$BEFORE_SHA"
+          if [[ "$base" == 0000000000000000000000000000000000000000 ]]; then
+            base=$(git mktree </dev/null)
+          elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$base"
+          fi
+
+          status=0
+          git diff --quiet "$base" HEAD -- . ':(top,exclude)README.md' || status=$?
+          case "$status" in
+            0) echo 'Skipping preview because the push has no changes outside README.md.'; exit 0 ;;
+            1) ;;
+            *) exit "$status" ;;
+          esac
+
+          tags_at_commit=$(git tag --points-at HEAD --list 'v*')
+          if grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags_at_commit"; then
+            echo 'Skipping preview because the commit already has a stable tag.'
+            exit 0
+          fi
+
+          echo "tag=preview-${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: Download build artifacts
+        if: steps.release-tag.outputs.tag != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: DravusSensorPanel_*
+          path: ${{ runner.temp }}/release-artifacts
+
+      - name: Publish GitHub release
+        if: steps.release-tag.outputs.tag != ''
+        working-directory: ${{ runner.temp }}/release-artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release-tag.outputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            release_options=(--verify-tag)
+          else
+            if published_preview=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json isDraft,isPrerelease --jq '.isPrerelease and (.isDraft | not)' 2>/dev/null) \
+              && [[ "$published_preview" == true ]]; then
+              echo "Preview $RELEASE_TAG is already published."
+              exit 0
+            fi
+            release_options=(--prerelease --latest=false --target "$GITHUB_SHA")
+          fi
+
+          portable_zip="DravusSensorPanel_portable-${RELEASE_TAG}.zip"
+          windows_zip="DravusSensorPanel_win-x64-${RELEASE_TAG}.zip"
+          (cd DravusSensorPanel_portable && zip -qr "../$portable_zip" .)
+          (cd DravusSensorPanel_win-x64 && zip -qr "../$windows_zip" .)
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            "${release_options[@]}" --generate-notes "$portable_zip" "$windows_zip"
