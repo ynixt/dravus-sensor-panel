@@ -1,6 +1,6 @@
 # Dravus Sensor Panel
 [![GitHub license](https://img.shields.io/github/license/ynixt/dravus-sensor-panel)](https://github.com/ynixt/dravus-sensor-panel/blob/master/LICENSE)
-[![GitHub Release](https://img.shields.io/github/v/release/ynixt/dravus-sensor-panel)](https://github.com/ynixt/dravus-sensor-panel/releases/latest)
+[![Download the latest stable release](https://img.shields.io/github/v/release/ynixt/dravus-sensor-panel?label=stable%20download)](https://github.com/ynixt/dravus-sensor-panel/releases/latest)
 [![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/ynixt/dravus-sensor-panel/master.yml)](https://github.com/ynixt/dravus-sensor-panel/actions/workflows/master.yml)
 
 
@@ -28,7 +28,7 @@ Welcome to the **open source** solution to build amazing Sensor Panels!
 - Linux/MacOS (Theoretically, it works, but I haven't had the opportunity to test it yet.)
 
 ## Download
-You can download the latest release [here](https://github.com/ynixt/dravus-sensor-panel/releases).
+Download the [latest stable release](https://github.com/ynixt/dravus-sensor-panel/releases/latest).
 
 The portable build requires the [.NET 11 runtime](https://dotnet.microsoft.com/download/dotnet/11.0). The self-contained Windows x64 build includes it.
 
